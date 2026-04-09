@@ -17,18 +17,20 @@ cse575_anomaly_detection/
 │   ├── data_preprocessing.py           ← load, clean, scale, split
 │   ├── model_ocsvm.py                  ← One-Class SVM
 │   ├── model_knn.py                    ← kNN distance baseline
+│   ├── model_iforest_lof.py            ← Isolation Forest + LOF
+│   ├── model_autoencoder.py            ← Autoencoder (PyTorch / PCA fallback)
 │   ├── evaluation.py                   ← shared evaluation pipeline
 │   ├── run_pipeline.py                 ← CLI end-to-end runner
 │   └── demo_synthetic.py               ← test without real dataset
 │
 ├── ui/
 │   ├── app.py                          ← Flask backend
-│   └── templates/index.html            ← dashboard UI
+│   └── index.html                      ← dashboard UI
 │
 ├── results/
 │   ├── plots/                          ← curves.png, confusion_matrices.png
-│   ├── scores/                         ← svm_scores.npy, knn_scores.npy
-│   └── tables/                         ← comparison_table.csv                      
+│   ├── scores/                         ← model score .npy files
+│   └── tables/                         ← comparison_table.csv
 └── README.md
 ```
 
@@ -39,6 +41,7 @@ cse575_anomaly_detection/
 ### 1. Install dependencies
 ```bash
 pip install flask numpy pandas scikit-learn matplotlib
+pip install torch  # optional — for full Autoencoder (falls back to PCA if missing)
 ```
 
 ### 2. Get the dataset
@@ -91,6 +94,24 @@ Primary dataset: **Credit Card Fraud (ULB)** — already PCA-transformed, most e
 - Supports `kth`, `mean`, `max` aggregation strategies
 - Uses `ball_tree` index for speed on high-dimensional data
 
+### Isolation Forest (`src/model_iforest_lof.py`)
+- Trained on full training set (normal + anomaly)
+- Isolates anomalies by random partitioning — anomalies are isolated in fewer splits
+- Tunable `n_estimators` and `contamination`
+- Anomaly score = `-score_samples(X)` (higher = more anomalous)
+
+### Local Outlier Factor (`src/model_iforest_lof.py`)
+- Trained on normal data only (`novelty=True` for test-time scoring)
+- Compares local density of each point to its neighbors — low relative density = anomaly
+- Tunable `n_neighbors`
+- Best overall PR-AUC on the credit card dataset
+
+### Autoencoder (`src/model_autoencoder.py`)
+- Trained on normal data only — learns to reconstruct normal patterns
+- Anomaly score = mean squared reconstruction error (higher = more anomalous)
+- PyTorch implementation with encoder → bottleneck → decoder, batch norm, early stopping
+- Falls back to PCA-based reconstruction if PyTorch is not installed
+
 ---
 
 ## Evaluation metrics
@@ -104,3 +125,14 @@ Primary dataset: **Credit Card Fraud (ULB)** — already PCA-transformed, most e
 
 ---
 
+## Results summary (Credit Card Fraud dataset)
+
+| Model | ROC-AUC | PR-AUC | F1 |
+|-------|---------|--------|----|
+| One-Class SVM | 0.9490 | 0.1090 | 0.2532 |
+| kNN baseline | 0.9509 | 0.1185 | 0.2667 |
+| Isolation Forest | 0.9547 | 0.0357 | 0.0769 |
+| LOF | 0.9158 | 0.2484 | 0.3761 |
+| Autoencoder | 0.9496 | 0.0634 | 0.1420 |
+
+All models achieve ROC-AUC > 0.91. LOF achieves the best PR-AUC and F1 under extreme class imbalance (0.132% anomaly rate).
