@@ -1,0 +1,6 @@
+data/raw/creditcard.csv
+data/raw/*.csv
+results/scores/*.npy
+src/__pycache__/
+ui/__pycache__/
+src/results/
