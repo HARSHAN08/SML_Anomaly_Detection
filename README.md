@@ -1,6 +1,4 @@
 # CSE575 — Anomaly Detection Project
-## Harshan Karadaguru Anjaneyareddy
-
 ---
 
 ## Project structure
@@ -17,8 +15,8 @@ cse575_anomaly_detection/
 │
 ├── src/
 │   ├── data_preprocessing.py           ← load, clean, scale, split
-│   ├── model_ocsvm.py                  ← One-Class SVM (Harshan)
-│   ├── model_knn.py                    ← kNN distance baseline (Harshan)
+│   ├── model_ocsvm.py                  ← One-Class SVM
+│   ├── model_knn.py                    ← kNN distance baseline
 │   ├── evaluation.py                   ← shared evaluation pipeline
 │   ├── run_pipeline.py                 ← CLI end-to-end runner
 │   └── demo_synthetic.py               ← test without real dataset
@@ -30,9 +28,7 @@ cse575_anomaly_detection/
 ├── results/
 │   ├── plots/                          ← curves.png, confusion_matrices.png
 │   ├── scores/                         ← svm_scores.npy, knn_scores.npy
-│   └── tables/                         ← comparison_table.csv
-│
-├── notebooks/                          ← place Jupyter notebooks here
+│   └── tables/                         ← comparison_table.csv                      
 └── README.md
 ```
 
@@ -82,21 +78,7 @@ Primary dataset: **Credit Card Fraud (ULB)** — already PCA-transformed, most e
 
 ---
 
-## Sharing outputs with team
-
-After running the pipeline:
-
-| File | Share with | Purpose |
-|------|-----------|---------|
-| `results/scores/svm_scores.npy` | Venkat | OC-SVM scores for unified eval |
-| `results/scores/knn_scores.npy` | Venkat | kNN scores for unified eval |
-| `results/scores/y_final.npy` | Venkat | Ground truth labels |
-| `results/tables/comparison_table.csv` | Vyshanth | Metrics for report |
-| `results/plots/curves.png` | Veda Sai | ROC + PR curve plots |
-
----
-
-## Models implemented (Harshan's scope)
+## Models implemented
 
 ### One-Class SVM (`src/model_ocsvm.py`)
 - Trained on normal data only
@@ -122,7 +104,3 @@ After running the pipeline:
 
 ---
 
-## Integrating team-mates' models
-
-In `src/run_pipeline.py`, find the section marked `── Placeholder hooks for team-mates ──`
-and uncomment the relevant blocks when Mohamed and Rameez share their code/scores.
