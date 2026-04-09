@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSE575 — Anomaly Detection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #0b0c0f;
+    --surface:  #13151a;
+    --panel:    #1a1d24;
+    --border:   #252830;
+    --border2:  #2e333d;
+    --text:     #e2e4ea;
+    --muted:    #6b7080;
+    --accent:   #00e5a0;
+    --accent2:  #7c6af7;
+    --warn:     #f59e0b;
+    --danger:   #ef4444;
+    --mono:     'IBM Plex Mono', monospace;
+    --sans:     'IBM Plex Sans', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 14px; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-weight: 300;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ── */
+  .shell { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 0;
+    display: flex; flex-direction: column;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .main { padding: 32px 36px; overflow-x: hidden; }
+
+  /* ── Sidebar ── */
+  .logo {
+    padding: 24px 20px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: .12em;
+    margin-bottom: 6px;
+  }
+  .logo-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.4;
+  }
+
+  .sidebar-section { padding: 20px 20px 12px; }
+  .sidebar-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: .16em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .form-group { margin-bottom: 14px; }
+  .form-group label {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 5px;
+    font-family: var(--mono);
+  }
+  .form-group input[type="text"],
+  .form-group input[type="number"],
+  .form-group select {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    padding: 7px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    border-radius: 4px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .form-group input:focus,
+  .form-group select:focus { border-color: var(--accent); }
+  .form-group select { appearance: none; cursor: pointer; }
+
+  .toggle-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0;
+  }
+  .toggle {
+    width: 32px; height: 18px;
+    background: var(--border2);
+    border-radius: 9px;
+    position: relative;
+    cursor: pointer;
+    border: none;
+    flex-shrink: 0;
+    transition: background .2s;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 14px; height: 14px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform .2s;
+  }
+  .toggle.on::after { transform: translateX(14px); }
+  .toggle-label { font-size: 11px; color: var(--muted); }
+
+  .run-btn {
+    width: calc(100% - 40px);
+    margin: 0 20px 20px;
+    padding: 10px 0;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: .06em;
+    cursor: pointer;
+    transition: opacity .15s, transform .1s;
+  }
+  .run-btn:hover { opacity: .88; }
+  .run-btn:active { transform: scale(0.98); }
+  .run-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+  .reset-btn {
+    width: calc(100% - 40px);
+    margin: 0 20px 24px;
+    padding: 7px 0;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: color .15s, border-color .15s;
+  }
+  .reset-btn:hover { color: var(--text); border-color: var(--border2); }
+
+  /* ── Header ── */
+  .page-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .page-title { font-size: 20px; font-weight: 500; letter-spacing: -.01em; }
+  .page-sub { font-size: 12px; color: var(--muted); margin-top: 3px; font-family: var(--mono); }
+  .status-pill {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    letter-spacing: .08em;
+  }
+  .status-pill.running { border-color: var(--warn); color: var(--warn); animation: pulse 1.2s infinite; }
+  .status-pill.done    { border-color: var(--accent); color: var(--accent); }
+  .status-pill.error   { border-color: var(--danger); color: var(--danger); }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+  /* ── Stat cards ── */
+  .stat-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 24px; }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+  }
+  .stat-label { font-family: var(--mono); font-size: 9px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 6px; }
+  .stat-val { font-family: var(--mono); font-size: 20px; font-weight: 500; color: var(--text); }
+  .stat-val.accent  { color: var(--accent); }
+  .stat-val.accent2 { color: var(--accent2); }
+  .stat-val.warn    { color: var(--warn); }
+
+  /* ── Two-col grid ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel-title { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+  .panel-body  { padding: 16px; }
+
+  /* ── Metrics table ── */
+  .metrics-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11px; }
+  .metrics-table th {
+    text-align: left;
+    color: var(--muted);
+    font-weight: 400;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+    letter-spacing: .08em;
+  }
+  .metrics-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); color: var(--text); }
+  .metrics-table tr:last-child td { border-bottom: none; }
+  .metrics-table .model-name { color: var(--text); font-weight: 500; }
+  .metric-bar-cell { width: 80px; }
+  .metric-bar {
+    height: 4px;
+    background: var(--border2);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .metric-bar-fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width .6s ease; }
+  .metric-bar-fill.purple { background: var(--accent2); }
+
+  /* ── Log ── */
+  .log-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    height: 200px;
+    overflow-y: auto;
+    line-height: 1.7;
+    margin-bottom: 16px;
+  }
+  .log-line { white-space: pre-wrap; }
+  .log-line.accent { color: var(--accent); }
+  .log-line.error  { color: var(--danger); }
+
+  /* ── Plot image ── */
+  .plot-img {
+    width: 100%;
+    border-radius: 4px;
+    display: block;
+  }
+  .plot-placeholder {
+    height: 200px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    border: 1px dashed var(--border2);
+    border-radius: 4px;
+  }
+
+  /* ── Download section ── */
+  .dl-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .dl-title { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 10px; text-transform: uppercase; letter-spacing: .08em; }
+  .dl-card {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px;
+    background: var(--panel);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+  .dl-card:last-child { margin-bottom: 0; }
+  .dl-name { font-family: var(--mono); font-size: 11px; color: var(--text); }
+  .dl-meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .dl-link {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    text-decoration: none;
+    border: 1px solid var(--accent);
+    padding: 4px 10px;
+    border-radius: 3px;
+    white-space: nowrap;
+    transition: background .15s;
+  }
+  .dl-link:hover { background: rgba(0,229,160,.1); }
+
+  /* ── Confusion matrix ── */
+  .cm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .cm-wrap { }
+  .cm-model { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 8px; letter-spacing: .06em; }
+  .cm-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11px; }
+  .cm-table td { padding: 10px; text-align: center; border: 1px solid var(--border); }
+  .cm-cell-tp { background: rgba(0,229,160,.12); color: var(--accent); font-weight: 500; }
+  .cm-cell-tn { background: rgba(0,229,160,.06); color: var(--accent); }
+  .cm-cell-fp { background: rgba(239,68,68,.1); color: var(--danger); }
+  .cm-cell-fn { background: rgba(245,158,11,.1); color: var(--warn); }
+  .cm-axis { color: var(--muted); font-size: 10px; }
+
+  .full-panel { margin-bottom: 16px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+  .dot.running { background: var(--warn); animation: pulse .8s infinite; }
+  .dot.done    { background: var(--accent); }
+  .dot.error   { background: var(--danger); }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-tag">CSE575 · ASU</div>
+      <div class="logo-title">Anomaly Detection<br>CSE575 Pipeline</div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Dataset</div>
+
+      <div class="form-group">
+        <label>CSV file path</label>
+        <input type="text" id="data-path" placeholder="data\raw\creditcard.csv" value="data\raw\creditcard.csv">
+      </div>
+      <div class="form-group">
+        <label>Max normal samples (SVM)</label>
+        <input type="number" id="max-normal" value="30000" min="1000" max="200000" step="1000">
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">One-Class SVM</div>
+      <div class="form-group">
+        <label>Nu (contamination estimate)</label>
+        <input type="number" id="nu" value="0.05" min="0.001" max="0.5" step="0.01">
+      </div>
+      <div class="form-group">
+        <label>Gamma</label>
+        <select id="gamma">
+          <option value="scale" selected>scale (recommended)</option>
+          <option value="auto">auto</option>
+          <option value="0.001">0.001</option>
+          <option value="0.01">0.01</option>
+          <option value="0.1">0.1</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">kNN Baseline</div>
+      <div class="form-group">
+        <label>k (neighbors)</label>
+        <input type="number" id="k" value="10" min="1" max="100" step="1">
+      </div>
+      <div class="form-group">
+        <label>Aggregation</label>
+        <select id="aggregation">
+          <option value="kth" selected>kth neighbor distance</option>
+          <option value="mean">mean distance</option>
+          <option value="max">max distance</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Autoencoder</div>
+      <div class="form-group">
+        <label>Training epochs</label>
+        <input type="number" id="ae-epochs" value="50" min="5" max="200" step="5">
+      </div>
+    </div>
+
+    <div class="sidebar-section" style="padding-bottom:0">
+      <div class="sidebar-label">Options</div>
+      <div class="toggle-row">
+        <button class="toggle on" id="no-tune-toggle" onclick="toggleTune()"></button>
+        <span class="toggle-label" id="no-tune-label">Skip tuning (faster)</span>
+      </div>
+    </div>
+
+    <div style="flex:1"></div>
+    <button class="run-btn" id="run-btn" onclick="runPipeline()">RUN PIPELINE</button>
+    <button class="reset-btn" onclick="resetPipeline()">RESET</button>
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main class="main">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Anomaly Detection Dashboard</div>
+        <div class="page-sub">OC-SVM · kNN · Isolation Forest · LOF · Autoencoder · Credit Card Fraud (ULB)</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="dot" id="status-dot"></div>
+        <span class="status-pill" id="status-pill">IDLE</span>
+      </div>
+    </div>
+
+    <!-- Dataset stats -->
+    <div class="stat-row" id="stat-row">
+      <div class="stat-card">
+        <div class="stat-label">Train samples</div>
+        <div class="stat-val" id="stat-train">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Test samples</div>
+        <div class="stat-val" id="stat-test">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Anomalies (test)</div>
+        <div class="stat-val warn" id="stat-anomaly">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Anomaly rate</div>
+        <div class="stat-val warn" id="stat-rate">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Features</div>
+        <div class="stat-val accent2" id="stat-features">—</div>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="panel full-panel">
+      <div class="panel-header">
+        <div class="dot" id="log-dot"></div>
+        <span class="panel-title">Pipeline log</span>
+      </div>
+      <div class="panel-body" style="padding:0">
+        <div class="log-box" id="log-box">
+          <div class="log-line muted">Press RUN PIPELINE to start. If creditcard.csv is not found, synthetic data will be used automatically.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Metrics table -->
+    <div class="panel full-panel" id="metrics-panel" style="display:none">
+      <div class="panel-header">
+        <span class="panel-title">Model comparison</span>
+      </div>
+      <div class="panel-body" style="padding:0">
+        <table class="metrics-table">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1-Score</th>
+              <th>ROC-AUC</th>
+              <th>PR-AUC</th>
+              <th>Threshold</th>
+            </tr>
+          </thead>
+          <tbody id="metrics-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Confusion matrices -->
+    <div class="panel full-panel" id="cm-panel" style="display:none">
+      <div class="panel-header">
+        <span class="panel-title">Confusion matrices</span>
+      </div>
+      <div class="panel-body">
+        <div class="cm-grid" id="cm-grid"></div>
+      </div>
+    </div>
+
+    <!-- Plots -->
+    <div class="two-col" id="plots-row" style="display:none">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">ROC + PR Curves</span></div>
+        <div class="panel-body" style="padding:10px">
+          <img id="curves-img" class="plot-img" src="" alt="ROC/PR curves">
+        </div>
+      </div>
+      <div>
+        <!-- Dataset download -->
+        <div class="dl-section">
+          <div class="dl-title">Dataset download links</div>
+          <div class="dl-card">
+            <div>
+              <div class="dl-name">Credit Card Fraud (ULB)</div>
+              <div class="dl-meta">284k rows · 0.17% anomaly · 144 MB</div>
+            </div>
+            <a class="dl-link" href="https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud" target="_blank">Kaggle ↗</a>
+          </div>
+          <div class="dl-card">
+            <div>
+              <div class="dl-name">UNSW-NB15 (network)</div>
+              <div class="dl-meta">2.54M rows · 9 attack types · 49 features</div>
+            </div>
+            <a class="dl-link" href="https://www.kaggle.com/datasets/dhoogla/unswnb15" target="_blank">Kaggle ↗</a>
+          </div>
+          <div class="dl-card">
+            <div>
+              <div class="dl-name">NSL-KDD (network)</div>
+              <div class="dl-meta">125k train · 22k test · 41 features</div>
+            </div>
+            <a class="dl-link" href="https://www.unb.ca/cic/datasets/nsl.html" target="_blank">UNB ↗</a>
+          </div>
+        </div>
+
+        <!-- Output files -->
+        <div class="dl-section">
+          <div class="dl-title">Output files (share with team)</div>
+          <div class="dl-card">
+            <div><div class="dl-name">results/scores/svm_scores.npy</div><div class="dl-meta">OC-SVM anomaly scores → Venkat</div></div>
+          </div>
+          <div class="dl-card">
+            <div><div class="dl-name">results/scores/knn_scores.npy</div><div class="dl-meta">kNN anomaly scores → Venkat</div></div>
+          </div>
+          <div class="dl-card">
+            <div><div class="dl-name">results/tables/comparison_table.csv</div><div class="dl-meta">Metrics table → Vyshanth (report)</div></div>
+          </div>
+          <div class="dl-card">
+            <div><div class="dl-name">results/plots/curves.png</div><div class="dl-meta">ROC + PR curves → Veda Sai</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+let noTune = true;
+let pollInterval = null;
+
+function toggleTune() {
+  noTune = !noTune;
+  const btn = document.getElementById('no-tune-toggle');
+  const lbl = document.getElementById('no-tune-label');
+  btn.classList.toggle('on', noTune);
+  lbl.textContent = noTune ? 'Skip tuning (faster)' : 'Full hyperparameter tuning';
+}
+
+function runPipeline() {
+  const body = {
+    data_path:   document.getElementById('data-path').value.trim(),
+    no_tune:     noTune,
+    ae_epochs:   parseInt(document.getElementById('ae-epochs').value),
+    max_normal:  parseInt(document.getElementById('max-normal').value),
+    nu:          parseFloat(document.getElementById('nu').value),
+    gamma:       document.getElementById('gamma').value,
+    k:           parseInt(document.getElementById('k').value),
+    aggregation: document.getElementById('aggregation').value,
+  };
+
+  fetch('/api/run', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body),
+  })
+  .then(r => r.json())
+  .then(d => {
+    if (d.error) { alert(d.error); return; }
+    document.getElementById('run-btn').disabled = true;
+    startPolling();
+  });
+}
+
+function resetPipeline() {
+  fetch('/api/reset', {method:'POST'})
+  .then(() => {
+    stopPolling();
+    setStatus('idle');
+    document.getElementById('log-box').innerHTML = '<div class="log-line">Reset. Press RUN PIPELINE to start.</div>';
+    document.getElementById('run-btn').disabled = false;
+    document.getElementById('metrics-panel').style.display = 'none';
+    document.getElementById('cm-panel').style.display = 'none';
+    document.getElementById('plots-row').style.display = 'none';
+    ['stat-train','stat-test','stat-anomaly','stat-rate','stat-features'].forEach(id => {
+      document.getElementById(id).textContent = '—';
+    });
+  });
+}
+
+function startPolling() {
+  pollInterval = setInterval(poll, 800);
+}
+function stopPolling() {
+  if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+}
+
+function poll() {
+  fetch('/api/status').then(r=>r.json()).then(data => {
+    setStatus(data.status);
+    renderLog(data.log);
+    if (data.dataset_info && data.dataset_info.n_train) renderDatasetInfo(data.dataset_info);
+    if (data.metrics && Object.keys(data.metrics).length > 0) renderMetrics(data.metrics);
+    if (data.status === 'done') {
+      stopPolling();
+      document.getElementById('run-btn').disabled = false;
+      document.getElementById('curves-img').src = '/results/plots/curves.png?t=' + Date.now();
+      document.getElementById('plots-row').style.display = 'grid';
+    }
+    if (data.status === 'error') {
+      stopPolling();
+      document.getElementById('run-btn').disabled = false;
+    }
+  });
+}
+
+function setStatus(s) {
+  const pill = document.getElementById('status-pill');
+  const dot  = document.getElementById('status-dot');
+  const logDot = document.getElementById('log-dot');
+  pill.className = 'status-pill ' + s;
+  dot.className  = 'dot ' + s;
+  logDot.className = 'dot ' + s;
+  pill.textContent = s.toUpperCase();
+}
+
+function renderLog(lines) {
+  const box = document.getElementById('log-box');
+  box.innerHTML = lines.map(l => {
+    let cls = 'log-line';
+    if (l.includes('complete') || l.includes('Done') || l.includes('OK')) cls += ' accent';
+    if (l.includes('ERROR') || l.includes('error')) cls += ' error';
+    return `<div class="${cls}">${escapeHtml(l)}</div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+function renderDatasetInfo(info) {
+  document.getElementById('stat-train').textContent    = fmt(info.n_train);
+  document.getElementById('stat-test').textContent     = fmt(info.n_test);
+  document.getElementById('stat-anomaly').textContent  = fmt(info.n_anomaly);
+  document.getElementById('stat-rate').textContent     = info.anom_rate + '%';
+  document.getElementById('stat-features').textContent = info.n_features;
+}
+
+function renderMetrics(metrics) {
+  const tbody = document.getElementById('metrics-body');
+  tbody.innerHTML = '';
+  Object.entries(metrics).forEach(([name, m], i) => {
+    const isFirst = i === 0;
+    const barColor = isFirst ? '' : 'purple';
+    tbody.innerHTML += `
+      <tr>
+        <td class="model-name">${escapeHtml(name)}</td>
+        <td>${m.precision.toFixed(4)}<div class="metric-bar"><div class="metric-bar-fill ${barColor}" style="width:${(m.precision*100).toFixed(1)}%"></div></div></td>
+        <td>${m.recall.toFixed(4)}<div class="metric-bar"><div class="metric-bar-fill ${barColor}" style="width:${(m.recall*100).toFixed(1)}%"></div></div></td>
+        <td>${m.f1.toFixed(4)}<div class="metric-bar"><div class="metric-bar-fill ${barColor}" style="width:${(m.f1*100).toFixed(1)}%"></div></div></td>
+        <td>${m.roc_auc.toFixed(4)}<div class="metric-bar"><div class="metric-bar-fill ${barColor}" style="width:${(m.roc_auc*100).toFixed(1)}%"></div></div></td>
+        <td>${m.pr_auc.toFixed(4)}<div class="metric-bar"><div class="metric-bar-fill ${barColor}" style="width:${(m.pr_auc*100).toFixed(1)}%"></div></div></td>
+        <td>${m.threshold.toFixed(4)}</td>
+      </tr>`;
+  });
+  document.getElementById('metrics-panel').style.display = 'block';
+
+  const cmGrid = document.getElementById('cm-grid');
+  cmGrid.innerHTML = '';
+  Object.entries(metrics).forEach(([name, m]) => {
+    cmGrid.innerHTML += `
+      <div class="cm-wrap">
+        <div class="cm-model">${escapeHtml(name)}</div>
+        <table class="cm-table">
+          <tr>
+            <td class="cm-axis"></td>
+            <td class="cm-axis">Pred normal</td>
+            <td class="cm-axis">Pred anomaly</td>
+          </tr>
+          <tr>
+            <td class="cm-axis">True normal</td>
+            <td class="cm-cell-tn">TN: ${fmt(m.tn)}</td>
+            <td class="cm-cell-fp">FP: ${fmt(m.fp)}</td>
+          </tr>
+          <tr>
+            <td class="cm-axis">True anomaly</td>
+            <td class="cm-cell-fn">FN: ${fmt(m.fn)}</td>
+            <td class="cm-cell-tp">TP: ${fmt(m.tp)}</td>
+          </tr>
+        </table>
+      </div>`;
+  });
+  document.getElementById('cm-panel').style.display = 'block';
+}
+
+function fmt(n) { return n != null ? Number(n).toLocaleString() : '—'; }
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>
